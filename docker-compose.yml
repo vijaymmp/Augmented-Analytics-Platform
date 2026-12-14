@@ -1,0 +1,25 @@
+version: "3.9"
+
+services:
+  web:
+    build: .
+    container_name: data-time-machine
+    ports:
+      - "5000:5000"
+    volumes:
+      # Persist uploaded CSVs and the SQLite database (Flask-SQLAlchemy writes to instance/)
+      - ./sample_data:/app/sample_data
+      - ./instance:/app/instance
+    environment:
+      - FLASK_DEBUG=False
+      - FLASK_SECRET_KEY=${FLASK_SECRET_KEY:-change-this-secret}
+      - LLM_PROVIDER=${LLM_PROVIDER:-openai}
+      - OPENAI_API_KEY=${OPENAI_API_KEY:-}
+      - OLLAMA_BASE_URL=${OLLAMA_BASE_URL:-http://host.docker.internal:11434}
+      - OLLAMA_MODEL=${OLLAMA_MODEL:-llama3}
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:5000/api/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3

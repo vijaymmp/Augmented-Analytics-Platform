@@ -1,0 +1,416 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>The Data Time-Machine | Augmented Analytics Platform</title>
+  <meta name="description"
+    content="AI-powered temporal forecasting and scenario simulation platform for forward-thinking business intelligence." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap"
+    rel="stylesheet" />
+  <script src="https://cdn.plot.ly/plotly-2.32.0.min.js"></script>
+  <link rel="stylesheet" href="/static/css/style.css" />
+</head>
+
+<body>
+
+  <!-- ─── BACKGROUND ────────────────────────────────────────────── -->
+  <div class="bg-particles" aria-hidden="true">
+    <div class="particle p1"></div>
+    <div class="particle p2"></div>
+    <div class="particle p3"></div>
+    <div class="particle p4"></div>
+    <div class="particle p5"></div>
+  </div>
+
+  <!-- ─── HEADER ────────────────────────────────────────────────── -->
+  <header class="app-header">
+    <div class="header-inner">
+      <div class="logo-group">
+        <div class="logo-icon">⏳</div>
+        <div class="logo-text">
+          <span class="logo-title">Data Time-Machine</span>
+          <span class="logo-sub">Augmented Analytics Platform</span>
+        </div>
+      </div>
+
+      <div class="header-controls">
+        <div class="dataset-selector-wrap">
+          <label for="datasetSelect" class="control-label">Dataset</label>
+          <div class="select-wrapper">
+            <select id="datasetSelect" class="custom-select"></select>
+            <span class="select-arrow">▾</span>
+          </div>
+        </div>
+
+        <div class="period-selector-wrap">
+          <label for="periodsInput" class="control-label">Forecast Horizon</label>
+          <div class="period-control">
+            <input type="number" id="periodsInput" class="period-input" value="12" min="3" max="36" />
+            <span class="period-unit">months</span>
+          </div>
+        </div>
+
+        <button id="runForecastBtn" class="btn btn-primary">
+          <span class="btn-icon">▶</span><span>Run Forecast</span>
+        </button>
+
+        <!-- Upload CSV button -->
+        <button id="uploadCsvBtn" class="btn btn-ghost" title="Upload your own CSV dataset">
+          <span class="btn-icon">📂</span><span>Upload CSV</span>
+        </button>
+        <input type="file" id="csvFileInput" accept=".csv" style="display:none" />
+
+        <!-- Settings button -->
+        <button id="settingsBtn" class="btn btn-ghost icon-btn" title="Settings — API Key">⚙️</button>
+
+        <!-- Auth buttons -->
+        <div id="authLoggedOut">
+          <button id="loginBtn" class="btn btn-ghost icon-btn" title="Login / Register">👤 Login</button>
+        </div>
+        <div id="authLoggedIn" hidden>
+          <div class="user-pill">
+            <span class="user-avatar">👤</span>
+            <span id="headerUsername" class="username-label"></span>
+            <button id="logoutBtn" class="btn btn-ghost icon-btn" title="Logout">⏏</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- ─── MAIN ──────────────────────────────────────────────────── -->
+  <main class="app-main">
+
+    <div id="loadingOverlay" class="loading-overlay" hidden>
+      <div class="loading-spinner"></div>
+      <p class="loading-text">Analyzing temporal data…</p>
+    </div>
+
+    <!-- KPI Cards -->
+    <section class="kpi-section">
+      <div class="kpi-card" id="kpiBaseValue">
+        <div class="kpi-icon">📊</div>
+        <div class="kpi-body"><span class="kpi-label">Last Known Value</span><span class="kpi-value"
+            id="kpiBaseValueNum">—</span></div>
+        <div class="kpi-glow"></div>
+      </div>
+      <div class="kpi-card" id="kpiForecastValue">
+        <div class="kpi-icon">🔮</div>
+        <div class="kpi-body"><span class="kpi-label">Forecast Peak</span><span class="kpi-value"
+            id="kpiForecastValueNum">—</span></div>
+        <div class="kpi-glow"></div>
+      </div>
+      <div class="kpi-card" id="kpiTrend">
+        <div class="kpi-icon" id="kpiTrendIcon">📈</div>
+        <div class="kpi-body"><span class="kpi-label">Trend Direction</span><span class="kpi-value"
+            id="kpiTrendText">—</span></div>
+        <div class="kpi-glow"></div>
+      </div>
+      <div class="kpi-card" id="kpiGrowth">
+        <div class="kpi-icon">⚡</div>
+        <div class="kpi-body"><span class="kpi-label">Projected Growth</span><span class="kpi-value"
+            id="kpiGrowthNum">—</span></div>
+        <div class="kpi-glow"></div>
+      </div>
+      <div class="kpi-card" id="kpiScenarioDelta" style="display:none;">
+        <div class="kpi-icon">🔀</div>
+        <div class="kpi-body"><span class="kpi-label">Scenario Delta</span><span class="kpi-value"
+            id="kpiScenarioDeltaNum">—</span></div>
+        <div class="kpi-glow"></div>
+      </div>
+    </section>
+
+    <!-- Data Quality Report (shown after dataset is selected) -->
+    <section class="quality-section glass-card" id="qualitySection" hidden>
+      <div class="quality-header" id="qualityToggle" style="cursor:pointer;">
+        <div style="display:flex;align-items:center;gap:14px;">
+          <span class="panel-icon" style="font-size:22px;">🔬</span>
+          <div>
+            <h3 class="panel-title" style="font-size:15px;">Data Quality Report</h3>
+            <p class="panel-desc" id="qualitySubtitle">Analysing dataset…</p>
+          </div>
+        </div>
+        <div style="display:flex;align-items:center;gap:14px;">
+          <div class="quality-score-ring" id="qualityScoreRing">
+            <span id="qualityScoreNum" class="quality-score-num">—</span>
+            <span class="quality-score-label">/ 100</span>
+          </div>
+          <span class="quality-label-badge" id="qualityLabelBadge"></span>
+          <span class="quality-chevron" id="qualityChevron">▼</span>
+        </div>
+      </div>
+      <div class="quality-body" id="qualityBody" hidden>
+        <div class="quality-stats" id="qualityStats"></div>
+        <div class="quality-issues" id="qualityIssues"></div>
+        <div class="quality-actions">
+          <label class="quality-toggle-label">
+            <input type="checkbox" id="autoCleanToggle" checked />
+            <span class="quality-toggle-text">🧹 Auto-clean before forecast (recommended)</span>
+          </label>
+        </div>
+      </div>
+    </section>
+
+    <!-- Forecast Chart -->
+
+    <section class="chart-section glass-card">
+      <div class="chart-header">
+        <div class="chart-title-group">
+          <h2 class="chart-title">Temporal Forecast</h2>
+          <span class="chart-subtitle" id="chartSubtitle">Select a dataset and click Run Forecast</span>
+        </div>
+        <div style="display:flex;align-items:center;gap:12px;">
+          <div class="chart-legend" id="chartLegend" hidden>
+            <span class="legend-item baseline"><span class="legend-dot"></span>Baseline</span>
+            <span class="legend-item scenario" id="legendScenario" hidden><span
+                class="legend-dot"></span>Scenario</span>
+            <span class="legend-item confidence"><span class="legend-dot"></span>Confidence</span>
+          </div>
+          <!-- Export PDF button -->
+          <button id="exportPdfBtn" class="btn btn-ghost btn-sm" disabled title="Export report as PDF">
+            <span>📄</span><span>Export PDF</span>
+          </button>
+        </div>
+      </div>
+      <div id="forecastChart" class="forecast-chart"></div>
+      <div class="chart-empty-state" id="chartEmptyState">
+        <div class="empty-icon">⏳</div>
+        <p>Select a dataset above and click <strong>Run Forecast</strong> to begin your temporal journey.</p>
+      </div>
+    </section>
+
+    <!-- Temporal Slider -->
+    <section class="slider-section glass-card" id="sliderSection" hidden>
+      <div class="slider-header">
+        <span class="slider-label">🕐 Time-Travel Navigator</span>
+        <span class="slider-date-display" id="sliderDateDisplay">—</span>
+      </div>
+      <div class="slider-track-wrap">
+        <span class="slider-tick-start" id="sliderTickStart">—</span>
+        <input type="range" id="temporalSlider" class="temporal-slider" min="0" max="100" value="50" />
+        <span class="slider-tick-end" id="sliderTickEnd">—</span>
+      </div>
+      <div class="slider-info-row">
+        <span class="slider-info-text">Drag to navigate through forecast time points</span>
+        <div class="slider-value-bubble">
+          <span class="bubble-label">Forecast at point</span>
+          <span class="bubble-value" id="bubbleForecastValue">—</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Lower Panel -->
+    <div class="lower-panel">
+
+      <!-- SCENARIO PANEL -->
+      <section class="scenario-panel glass-card">
+        <div class="panel-header">
+          <span class="panel-icon">🧪</span>
+          <div>
+            <h3 class="panel-title">What-If Simulator</h3>
+            <p class="panel-desc">Type a business scenario in plain English</p>
+          </div>
+        </div>
+
+        <div class="prompt-chips" id="promptChips">
+          <button class="prompt-chip" data-prompt="What if raw material cost increases by 15%?">Raw material
+            +15%</button>
+          <button class="prompt-chip" data-prompt="What if sales drop by 20%?">Sales drop 20%</button>
+          <button class="prompt-chip" data-prompt="What if marketing spend increases by 30%?">Marketing +30%</button>
+          <button class="prompt-chip" data-prompt="What if demand rises by 25%?">Demand +25%</button>
+          <button class="prompt-chip" data-prompt="What if inflation rises by 8%?">Inflation +8%</button>
+        </div>
+
+        <div class="scenario-input-group">
+          <textarea id="scenarioInput" class="scenario-textarea"
+            placeholder="e.g. What if the raw material cost increases by 15%?" rows="3"></textarea>
+          <div class="scenario-parse-preview" id="scenarioParsed" hidden>
+            <span class="parse-badge">Detected:</span>
+            <span id="parsedFactor"></span><span id="parsedChange"></span><span id="parsedDirection"></span>
+          </div>
+        </div>
+
+        <div class="scenario-actions">
+          <button id="runScenarioBtn" class="btn btn-accent"><span class="btn-icon">⚡</span><span>Run
+              Scenario</span></button>
+          <button id="saveScenarioBtn" class="btn btn-ghost btn-sm"
+            title="Save scenario (login required)"><span>💾</span> Save</button>
+          <button id="clearScenarioBtn" class="btn btn-ghost"><span>Clear</span></button>
+        </div>
+
+        <!-- Session history -->
+        <div class="history-section" id="historySection" hidden>
+          <p class="history-label">Session History</p>
+          <ul class="history-list" id="historyList"></ul>
+        </div>
+
+        <!-- Saved Scenarios (logged-in users) -->
+        <div class="history-section" id="savedScenariosSection" hidden>
+          <p class="history-label">⭐ Saved Scenarios <span class="saved-badge" id="savedCountBadge"></span></p>
+          <ul class="history-list" id="savedScenariosList"></ul>
+        </div>
+      </section>
+
+      <!-- NARRATIVE PANEL -->
+      <section class="narrative-panel glass-card">
+        <div class="panel-header">
+          <span class="panel-icon">🤖</span>
+          <div>
+            <h3 class="panel-title">AI Business Insight</h3>
+            <p class="panel-desc">Powered by LangChain + LLM</p>
+          </div>
+          <button id="generateInsightBtn" class="btn btn-primary btn-sm" disabled>
+            <span class="btn-icon">✨</span><span>Generate Insight</span>
+          </button>
+        </div>
+
+        <div class="narrative-output" id="narrativeOutput">
+          <div class="narrative-placeholder">
+            <div class="narrative-placeholder-icon">✨</div>
+            <p>Run a scenario first, then click <strong>Generate Insight</strong>.</p>
+            <p class="narrative-key-hint" id="narrativeKeyHint" hidden>
+              💡 <strong>Tip:</strong> Add your OpenAI key in <button class="link-btn" id="openSettingsFromHint">⚙️
+                Settings</button> for GPT-powered narratives.
+            </p>
+          </div>
+        </div>
+
+        <div class="narrative-meta" id="narrativeMeta" hidden>
+          <span class="meta-badge" id="providerBadge"></span>
+          <span class="meta-time" id="narrativeTime"></span>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <!-- ─── FOOTER ────────────────────────────────────────────────── -->
+  <footer class="app-footer">
+    <div class="footer-inner">
+      <span class="footer-brand">⏳ The Data Time-Machine</span>
+      <div class="tech-badges">
+        <span class="tech-badge">Python</span><span class="tech-badge">Flask</span>
+        <span class="tech-badge">Prophet</span><span class="tech-badge">LangChain</span>
+        <span class="tech-badge">Plotly.js</span><span class="tech-badge">SQLite</span>
+        <span class="tech-badge">JWT Auth</span><span class="tech-badge">Docker</span>
+      </div>
+      <span class="footer-tagline">Augmented Analytics — Predictive AI Platform</span>
+    </div>
+  </footer>
+
+  <!-- ══════════════════════════════════════════════════════════════
+     MODALS
+══════════════════════════════════════════════════════════════ -->
+
+  <!-- Settings Modal -->
+  <div class="modal" id="settingsModal" role="dialog" aria-label="Settings">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 class="modal-title">⚙️ Settings</h3>
+        <button class="modal-close" id="settingsModalClose">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="settings-group">
+          <label class="settings-label">LLM Provider</label>
+          <div class="toggle-group" id="providerToggle">
+            <button class="toggle-btn active" data-provider="openai">🤖 OpenAI GPT</button>
+            <button class="toggle-btn" data-provider="template">📝 Template</button>
+          </div>
+        </div>
+        <div class="settings-group" id="apiKeyGroup">
+          <label class="settings-label" for="apiKeyInput">OpenAI API Key</label>
+          <div class="api-key-wrap">
+            <input type="password" id="apiKeyInput" class="settings-input" placeholder="sk-..." />
+            <button class="toggle-eye" id="toggleKeyVisibility" title="Show/hide key">👁</button>
+          </div>
+          <p class="settings-hint">Key is stored in your browser session only — never sent to our server except when
+            generating insights.</p>
+        </div>
+        <button class="btn btn-primary" id="saveSettingsBtn" style="width:100%;margin-top:8px;">Save Settings</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Auth Modal -->
+  <div class="modal" id="authModal" role="dialog" aria-label="Login or Register">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 class="modal-title" id="authModalTitle">🔐 Login</h3>
+        <button class="modal-close" id="authModalClose">✕</button>
+      </div>
+      <div class="modal-body">
+        <!-- Login Form -->
+        <div id="loginFormSection">
+          <div class="form-group">
+            <label class="settings-label">Username</label>
+            <input type="text" id="loginUsername" class="settings-input" placeholder="Enter username"
+              autocomplete="username" />
+          </div>
+          <div class="form-group">
+            <label class="settings-label">Password</label>
+            <input type="password" id="loginPassword" class="settings-input" placeholder="Enter password"
+              autocomplete="current-password" />
+          </div>
+          <p class="form-error" id="loginError" hidden></p>
+          <button class="btn btn-primary" id="submitLogin" style="width:100%">Login</button>
+          <p class="auth-switch">No account? <span class="link-btn" id="showRegister">Register here</span></p>
+        </div>
+        <!-- Register Form -->
+        <div id="registerFormSection" hidden>
+          <div class="form-group">
+            <label class="settings-label">Username</label>
+            <input type="text" id="regUsername" class="settings-input" placeholder="Choose a username"
+              autocomplete="username" />
+          </div>
+          <div class="form-group">
+            <label class="settings-label">Password <span style="color:var(--c-muted);font-size:11px;">(min 6
+                chars)</span></label>
+            <input type="password" id="regPassword" class="settings-input" placeholder="Choose a password"
+              autocomplete="new-password" />
+          </div>
+          <p class="form-error" id="registerError" hidden></p>
+          <button class="btn btn-primary" id="submitRegister" style="width:100%">Create Account</button>
+          <p class="auth-switch">Have an account? <span class="link-btn" id="showLogin">Login</span></p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Upload Modal -->
+  <div class="modal" id="uploadModal" role="dialog" aria-label="Upload CSV">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 class="modal-title">📂 Upload CSV Dataset</h3>
+        <button class="modal-close" id="uploadModalClose">✕</button>
+      </div>
+      <div class="modal-body">
+        <div id="dropZone" class="drop-zone">
+          <div class="drop-icon">📁</div>
+          <p class="drop-text">Drag & drop your <strong>.csv</strong> file here</p>
+          <p class="drop-sub">or click to browse</p>
+          <input type="file" id="dropZoneInput" accept=".csv" style="display:none" />
+        </div>
+        <div class="upload-requirements">
+          <p class="settings-hint">CSV must have a <strong>date column</strong> (ds / date / month) and a
+            <strong>numeric value column</strong> (y / value / sales). Monthly data works best.
+          </p>
+        </div>
+        <div id="uploadStatus" class="upload-status" hidden></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ─── SCRIPTS ───────────────────────────────────────────────── -->
+  <script src="/static/js/charts.js"></script>
+  <script src="/static/js/time_slider.js"></script>
+  <script src="/static/js/scenario_panel.js"></script>
+  <script src="/static/js/auth.js"></script>
+  <script src="/static/js/saved_scenarios.js"></script>
+  <script src="/static/js/data_quality.js"></script>
+  <script src="/static/js/app.js"></script>
+</body>
+
+</html>
